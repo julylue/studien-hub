@@ -41,7 +41,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
   padding:calc(env(safe-area-inset-top,0px) + 40px) 24px 24px}
 .main.zp{padding-left:0;padding-right:0}
 nav{flex:none;border-top:1px solid var(--line);background:var(--card);padding:10px 24px calc(env(safe-area-inset-bottom,0px) + 12px)}
-.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:14px;background:var(--track)}
+.seg{display:grid;grid-template-columns:repeat(2,1fr);gap:4px;padding:4px;border-radius:14px;background:var(--track)}
 .seg a{text-align:center;padding:9px 0;border-radius:10px;font-size:15px;font-weight:600;color:var(--muted);text-decoration:none}
 .seg a[aria-current="page"]{font-weight:700;color:var(--ink);background:var(--card);box-shadow:var(--shadow)}
 
@@ -271,6 +271,16 @@ h1.head{font-size:30px;margin-top:14px}
 .dx-d a{display:inline-block;margin-top:10px;padding:10px 16px;border-radius:12px;background:var(--btn);color:var(--btn-ink);font-weight:700;font-size:15px;text-decoration:none}
 .dx-back{flex:none;margin-top:10px;font-size:14px;font-weight:700;text-decoration:underline;text-underline-offset:3px;align-self:flex-start}
 .dx-empty{flex:none;margin-top:24px;font-size:16px;color:var(--muted)}
+.usub{margin:0 0 8px;font-size:12px;color:var(--muted)}
+.grp.u .xr{display:none}.grp.u.ex .xr{display:flex}.grp.u.ex .gblk.xr{display:block}
+.grp.u .more2{display:block;width:100%;padding:9px 0 11px;border-top:1px solid var(--soft);font-size:13px;font-weight:700;color:var(--muted);text-align:left}
+.gblk{border-top:1px solid var(--soft)}.grp .gblk>.row{border-top:0;padding-bottom:0}
+.gbtn{display:block;margin-left:33px;padding:2px 0 12px;font-size:12px;color:var(--muted);text-align:left}
+.gsub{margin:0 0 12px 33px;padding:0 12px;border-radius:12px;background:var(--soft)}
+.grp .gsub .row{border-top:1px solid var(--line)}.grp .gsub .row:first-child{border-top:0}
+.fold{display:block;width:100%;padding:11px 0;border-top:1px solid var(--soft);font-size:13px;font-weight:700;color:var(--muted);text-align:left;text-decoration:none}
+.xh{margin:0;padding:12px 0 2px;border-top:1px solid var(--soft);font-size:13px;font-weight:700}
+.grp .tx .t a{color:inherit;text-decoration:underline;text-underline-offset:3px}
 </style>
 </head>
 <body>
@@ -278,7 +288,7 @@ h1.head{font-size:30px;margin-top:14px}
   <div class="main" id="main"></div>
   <div id="mini"></div>
   <nav aria-label="Hauptnavigation"><div class="seg">
-    <a href="#" id="n1">Als Nächstes</a><a href="#zeitplan" id="n2">Zeitplan</a><a href="#entdecken" id="n3">Entdecken</a>
+    <a href="#" id="n1">Als Nächstes</a><a href="#zeitplan" id="n2">Zeitplan</a>
   </div></nav>
   <div id="ov"></div>
   <div class="ptr" id="ptr" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></div>
@@ -292,29 +302,29 @@ const API="https://script.google.com/macros/s/AKfycby527965MYC7xpuzDuMsJ867wvj5l
 const KURS={Psy:"Psychologie",Stat:"Statistik",FoM:"Forschungsmethoden",KuV:"Kulturelle Vielfalt",WisA:"Wiss. Arbeiten",Orga:"Organisation"};
 const FIRST="2026-10-12", WEEKS=20;
 /* Neue Version erkennen: version.json wird bei jeder Veröffentlichung hochgezählt, dann lädt die App sich selbst neu */
-const APP_V="36";
+const APP_V="37";
 async function checkVersion(){try{const j=await fetch("version.json?x="+Date.now(),{cache:"no-store"}).then(r=>r.json());if(j&&j.v&&String(j.v)!==APP_V){const m="neu-geladen-"+j.v;if(!sessionStorage.getItem(m)){sessionStorage.setItem(m,"1");location.reload();return true;}}}catch(_){}return false;}
 const PAUSE={"2026-12-21":"Betreuungspause. Laut Zeitplan keine neuen Aufgaben.","2027-02-08":"Selbständige Wiederholung.","2027-02-15":"Selbständige Wiederholung. Klausuranmeldung bis 15.02."};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const st={rows:[],zp:[],zeit:[],queue:[],key:"",net:"",open:false,wi:null,sheet:false,odOpen:false,ask:null,other:false,sel:null,days:{},allDays:false,syncedAt:0};
+const st={rows:[],zp:[],zeit:[],queue:[],hk:{},gaps:{},fold:{},key:"",net:"",open:false,wi:null,sheet:false,odOpen:false,ask:null,other:false,sel:null,days:{},allDays:false,syncedAt:0};
 (function(){
   let k="";try{k=new URLSearchParams(location.search).get("k")||"";}catch(e){}
   try{if(k)localStorage.setItem("hub-key",k);else k=localStorage.getItem("hub-key")||"";}catch(e){}
   st.key=k;
-  try{const c=JSON.parse(localStorage.getItem("hub3-cache")||"null");if(c){st.rows=c.rows||[];st.zp=c.zp||[];st.zeit=c.zeit||[];st.queue=c.queue||[];st.syncedAt=c.syncedAt||0;}}catch(e){}
+  try{const c=JSON.parse(localStorage.getItem("hub3-cache")||"null");if(c){st.rows=c.rows||[];st.zp=c.zp||[];st.zeit=c.zeit||[];st.queue=c.queue||[];st.syncedAt=c.syncedAt||0;st.hk=c.hk||{};st.gaps=c.gaps||{};}}catch(e){}
 })();
-function save(){try{localStorage.setItem("hub3-cache",JSON.stringify({rows:st.rows,zp:st.zp,zeit:st.zeit,queue:st.queue,syncedAt:st.syncedAt}));}catch(e){}}
+function save(){try{localStorage.setItem("hub3-cache",JSON.stringify({rows:st.rows,zp:st.zp,zeit:st.zeit,queue:st.queue,syncedAt:st.syncedAt,hk:st.hk,gaps:st.gaps}));}catch(e){}}
 let chain=Promise.resolve();
 function sync(){
   chain=chain.then(async()=>{
     if(!st.key){st.net="key";render();return false;}
     const ops=st.queue.slice();
     try{
-      const r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({k:st.key,ops,data:false})});
+      const r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({k:st.key,ops,data:true})});
       const j=await r.json();if(!j.ok)throw new Error(j.error||"api");
       st.queue=st.queue.slice(ops.length);
-      st.rows=j.plan||[];if(j.zeitplan)st.zp=j.zeitplan;if(j.zeit)st.zeit=j.zeit;st.net="ok";st.syncedAt=Date.now();save();render();return true;
+      st.rows=j.plan||[];if(j.zeitplan)st.zp=j.zeitplan;if(j.zeit)st.zeit=j.zeit;if(j.data)pullData(j.data);st.net="ok";st.syncedAt=Date.now();save();render();return true;
     }catch(e){const was=st.net;st.net=e&&e.message==="key"?"key":"off";if(st.net!==was)render();return false;}
   });
   return chain;
@@ -590,11 +600,74 @@ function vMini(){const r=running();if(!r||view()==="next")return "";
   return `<div class="mini"><span class="dt"></span><span class="x"><b>${esc(r.titel)}</b><small>läuft seit ${hm(num(r.start))}</small></span><span class="c" data-clock="${num(r.start)}">${fmtClock(Date.now()-num(r.start))}</span><button data-pause>Pause</button></div>`;}
 
 /* ---------- Zeitplan ---------- */
+/* Psychologie (Julys Entscheidung 06.12.): eine Karte je Unit, in jeder Woche des Unit-Zeitraums gleich, keine Vorlesung je Woche vorgegeben.
+   Zusaetzliche Haken (Gerrig-Luecken, freiwilliges Material) liegen im Hub-Speicher kurs/hubhaken, die Lueckenlisten in kurs/luecken ({"P4":[[Titel,Einordnung],...]}). */
+const psyN=z=>{const m=z.kurs==="Psy"&&/^Psychologie · Unit (\d+)$/.exec(String(z.gruppe||""));return m?+m[1]:0;};
+const isTut=z=>/^tut-daniel-\d+$/.test(String(z.id));
+function psyUnits(){const m={};st.zp.forEach(z=>{const n=psyN(z);if(!n)return;const u=m[n]=m[n]||{n,from:"9999",to:"",rows:[]};u.rows.push(z);const a=d10(z.start),b=d10(z.ende);if(a&&a<u.from)u.from=a;if(b>u.to)u.to=b;});return Object.values(m);}
+function mergeHk(a,b){const o=Object.assign({},a);Object.keys(b||{}).forEach(k=>{if(!o[k]||num(b[k].upd)>num(o[k].upd))o[k]=b[k];});return o;}
+function pushHk(){st.queue=st.queue.filter(o=>!(o.t==="set"&&o.path==="kurs/hubhaken"));st.queue.push({t:"set",path:"kurs/hubhaken",value:st.hk});}
+function pullData(d){
+  if(d["kurs/luecken"])st.gaps=d["kurs/luecken"];
+  const r=d["kurs/hubhaken"]||{};st.hk=mergeHk(st.hk,r);
+  const ahead=Object.keys(st.hk).some(k=>!r[k]||num(st.hk[k].upd)>num(r[k].upd));
+  if(ahead&&!st.queue.some(o=>o.t==="set"&&o.path==="kurs/hubhaken"))pushHk();
+}
+const hkOn=k=>!!(st.hk[k]&&st.hk[k].on);
+function hkRow(key,title,sub){const d=hkOn(key);const plain=String(title).replace(/<[^>]+>/g,"");
+  return `<div class="row ${d?"d":""}"><button class="ck ${d?"on":""}" data-hk="${esc(key)}" aria-pressed="${d}" aria-label="${plain} abhaken"><span>${CHECK}</span></button><span class="tx"><span class="t">${title}</span>${sub?`<span class="s">${esc(sub)}</span>`:""}</span></div>`;}
+const foldBtn=(k,label,cls)=>`<button class="${cls||"fold"}" data-fold="${k}" aria-expanded="${!!st.fold[k]}">${label} ${st.fold[k]?"−":"+"}</button>`;
+function psyRow(z){
+  const d=zpDone(z);const late=zpLate(z);let t=String(z.titel),sub=[];
+  const m=/^(Vorlesung ansehen|Mit Claude lernen): (VL\d+) (.*)$/.exec(t);
+  if(m){t=m[1]+": "+m[2];sub.push(m[3]);}
+  const g=/^Gerrig Kap\. (\d+), Lücken$/.exec(t);if(g)t="Gerrig lesen: Lücken aus Kapitel "+g[1];
+  if(/-quiz-vl$/.test(z.id))sub.push("Alle Vorlesungen der Unit");
+  if(/-quiz-gerrig$/.test(z.id))sub.push("Alle Kapitel der Unit");
+  if(!d&&/^läuft$/i.test(String(z.status||"").trim()))sub.push("angefangen");
+  if(vertN(z))sub.push(vertN(z)+(vertN(z)===1?" Punkt":" Punkte")+" zum Vertiefen geparkt");
+  let chip="";if(d&&checkTxt(z))chip=`<span class="chip">${esc(checkTxt(z))} richtig</span>`;
+  else if(isUnk(z))chip=`<span class="chip late">unklar</span>`;else if(isNach(z))chip=`<span class="chip">nachholen</span>`;
+  else if(z.frist&&!d)chip=fristChip(z,"chip");else if(late)chip=`<span class="chip late">seit ${esc(dm(z.ende))}</span>`;
+  return `<div class="row ${d?"d":""}"><button class="ck ${d?"on":isUnk(z)?"unk":late?"late":""}" data-zp="${esc(z.id)}" aria-pressed="${d}" aria-label="${esc(z.titel)} abhaken"><span>${CHECK}</span></button><span class="tx"><span class="t">${esc(t)}</span>${sub.length?`<span class="s">${esc(sub.join(" · "))}</span>`:""}</span>${chip}</div>`;
+}
+function psyBlock(z,n,hide){
+  const list=/-gerrig$/.test(z.id)&&!/-quiz-gerrig$/.test(z.id)?(st.gaps["P"+n]||[]):[];
+  const x=hide?"xr ":"";
+  if(!list.length)return psyRow(z).replace('<div class="row','<div class="'+x+'row');
+  const k="gap"+n;const keys=list.map(l=>"gap:P"+n+":"+l[0]);const done=keys.filter(hkOn).length;
+  const label=done?`${done} von ${list.length} Lücken abgehakt`:`${list.length} Lücken in diesem Kapitel`;
+  return `<div class="${x}gblk">${psyRow(z)}${foldBtn(k,label,"gbtn")}${st.fold[k]?`<div class="gsub">${list.map((l,i)=>hkRow(keys[i],esc(l[0]),l[1])).join("")}</div>`:""}</div>`;
+}
+function psyExtra(n){
+  const k="x"+n;let h=foldBtn(k,"Zusatzinhalte");if(!st.fold[k])return h;
+  const tut=st.zp.find(z=>isTut(z)&&+String(z.id).slice(-2)===n);
+  if(tut)h+=psyRow(Object.assign({},tut,{titel:"Tutorium ansehen: Daniel"}));
+  h+=hkRow("karten:P"+n,"Karten üben","");
+  if(!MAT)return h+`<p class="xh">${matErr?"Material konnte nicht geladen werden":"Material lädt"}</p>`;
+  const all=MAT.items.filter(i=>i.u==="P"+n);
+  const key=i=>"m:"+i.u+":"+(i.url||i.ti);
+  const link=i=>i.url?`<a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.ti)}</a>`:esc(i.ti);
+  const part=(kind,title)=>{const l=all.filter(i=>i.k===kind);return l.length?`<p class="xh">${title}</p>`+l.map(i=>hkRow(key(i),link(i),kind==="video"?[i.a,i.d?i.d+" Min.":"",i.l==="en"?"englisch":"deutsch"].filter(Boolean).join(" · "):i.a)).join(""):"";};
+  h+=part("video","Videos")+part("buch","Buch");
+  const mags=all.filter(i=>i.k==="heft");
+  if(mags.length){h+=foldBtn("h"+n,`Zeitschriften (${mags.length})`);if(st.fold["h"+n])h+=mags.map(i=>hkRow(key(i),esc(i.ti),"")).join("");}
+  return h+`<a class="fold" href="#entdecken">Material ohne Unit-Bezug</a>`;
+}
+function psyCard(g,n,u){
+  const rank=z=>{const m=/-vl(\d+)(-video)?$/.exec(z.id);if(m&&!/quiz/.test(z.id))return +m[1]*2+(m[2]?0:1);return /-quiz-vl$/.test(z.id)?101:/-quiz-gerrig$/.test(z.id)?102:100;};
+  const its=u.rows.slice().sort((a,b)=>(zpDone(a)-zpDone(b))||rank(a)-rank(b));
+  const tk=its.filter(z=>isMin(z)&&!isTermin(z));const dn=tk.filter(zpDone).length;
+  const ex=!!(st.exp&&st.exp[g]);const hid=Math.max(0,its.length-3);
+  const name=MAT&&MAT.units["P"+n];
+  return `<section class="grp u${ex?" ex":""}"><h2>${esc(g)}<span class="${tk.some(zpLate)?"late":""}">${dn} von ${tk.length}</span></h2><p class="usub">${esc([name,"Zeit bis "+dm(u.to)].filter(Boolean).join(" · "))}</p>${its.map((z,i)=>psyBlock(z,n,i>=3)).join("")}${hid?`<button class="more2" data-grp="${esc(g)}">${ex?"Weniger":"+"+hid+" weitere"}</button>`:""}${psyExtra(n)}</section>`;
+}
 function weeks(){
   const out=[];const f=day(FIRST);const t=TODAY();
   for(let k=0;k<WEEKS;k++){
     const s=addD(f,k*7),e=addD(s,6),key=iso(s);
-    const items=st.zp.filter(z=>d10(z.woche)===key);
+    const units=psyUnits().filter(u=>u.from<=iso(e)&&u.to>=key);
+    const items=st.zp.filter(z=>!psyN(z)&&!isTut(z)&&d10(z.woche)===key).concat(...units.map(u=>u.rows));
     const tasks=items.filter(z=>isMin(z)&&!isTermin(z));
     const done=tasks.filter(zpDone).length;
     const past=iso(e)<t,now=key<=t&&t<=iso(e);
@@ -605,15 +678,16 @@ function weeks(){
   return out;
 }
 function vZeit(){
+  loadMat();
   const W=weeks();const nowI=Math.max(0,W.findIndex(w=>w.now));
   if(st.wi==null)st.wi=nowI;const i=Math.min(Math.max(st.wi,0),W.length-1);const w=W[i];
   const before=overdue().filter(z=>d10(z.woche)<w.key).length;
-  const state=w.now?"Diese Woche":w.past?(w.open?w.open+" noch offen":"Alles erledigt"):"Kommt noch";
+  const state=w.now?"Diese Woche":w.past?(w.open?w.open+" noch offen":w.done<w.tasks.length?"Noch Zeit":"Alles erledigt"):"Kommt noch";
   const pct=w.tasks.length?Math.round(w.done/w.tasks.length*100):0;
   const groups={};w.items.forEach(z=>{(groups[z.gruppe]=groups[z.gruppe]||[]).push(z);});
   const order=["Psy","FoM","WisA","KuV","Stat","Orga"];
   const gl=Object.keys(groups).sort((a,b)=>{const ka=order.indexOf(groups[a][0].kurs),kb=order.indexOf(groups[b][0].kurs);return ka-kb||a.localeCompare(b,"de",{numeric:true});});
-  const cards=gl.map(g=>{const its=groups[g];const tk=its.filter(z=>isMin(z)&&!isTermin(z));const dn=tk.filter(zpDone).length;
+  const cards=gl.map(g=>{const its=groups[g];const pn=psyN(its[0]);if(pn)return psyCard(g,pn,psyUnits().find(u=>u.n===pn));const tk=its.filter(z=>isMin(z)&&!isTermin(z));const dn=tk.filter(zpDone).length;
     const lateG=tk.some(zpLate);
     // Offenes zuerst, Erledigtes danach, Zusatz zuletzt. Am Schreibtisch sind nur die ersten Zeilen sichtbar, der Rest per "+N weitere"
     const rank=z=>isTermin(z)?1:!isMin(z)?3:zpDone(z)?2:0;
@@ -655,7 +729,7 @@ function vSheet(){
   const W=weeks();
   return `<div class="sheet"><button data-close aria-label="Schließen"></button><div class="p" role="dialog" aria-label="Woche wählen">
   <div class="h"><h2>Woche wählen</h2><button data-close>Fertig</button></div><div class="l">${W.map(w=>{
-    const s=!w.items.length?"frei":w.past?(w.open?w.open+" offen":"erledigt"):w.now?`${w.done} von ${w.tasks.length}`:`${w.tasks.length} Aufgaben`;
+    const s=!w.items.length?"frei":w.past?(w.open?w.open+" offen":w.done<w.tasks.length?"läuft noch":"erledigt"):w.now?`${w.done} von ${w.tasks.length}`:`${w.tasks.length} Aufgaben`;
     return `<button class="wr" data-go="${w.k}" data-close><span class="a"><b class="${w.k===st.wi?"on":""}">${w.label}${w.now?" · jetzt":""}</b><small>${w.range}</small></span><span class="${w.past&&w.open?"late":""}">${s}</span></button>`;}).join("")}</div></div></div>`;
 }
 
@@ -726,8 +800,8 @@ function render(){
   m.className="main"+(w?" wide":v==="zeit"?" zp":"");
   m.innerHTML=w?`<div class="cols"><div class="colL">${v==="verlauf"?vVerlauf():v==="dx"?vDx():vNext()}</div><div class="colR">${vZeit()}</div></div>`
     :v==="zeit"?vZeit():v==="verlauf"?vVerlauf():v==="dx"?vDx():vNext();
-  ["#n1","#n2","#n3"].forEach(i=>$(i).removeAttribute("aria-current"));
-  $(v==="zeit"?"#n2":v==="dx"?"#n3":"#n1").setAttribute("aria-current","page");
+  ["#n1","#n2"].forEach(i=>$(i).removeAttribute("aria-current"));
+  $(v==="zeit"||v==="dx"?"#n2":"#n1").setAttribute("aria-current","page");
   $("#ov").innerHTML=(v==="zeit"||w?vSheet():"")+(v!=="zeit"||w?vOd():"")+vAsk();$("#mini").innerHTML=w&&v!=="verlauf"?"":vMini();
   m.scrollTop=top;
 }
@@ -765,6 +839,8 @@ document.addEventListener("click",e=>{
   if(el=q("[data-end]")){const r=running();if(r){r.ende=+el.dataset.end;pushSeg(r);st.other=false;save();render();sync();}return;}
   if(q("[data-endsave]")){const r=running();const v=($("#othtime").value||"");if(r&&/^\d\d:\d\d$/.test(v)){const s0=new Date(num(r.start));const d=new Date(s0);d.setHours(+v.slice(0,2),+v.slice(3),0,0);if(d<s0)d.setDate(d.getDate()+1);if(d.getTime()>Date.now())return;r.ende=d.getTime();pushSeg(r);st.other=false;save();render();sync();}return;}
   if(q("[data-keep]")){const r=running();try{if(r)sessionStorage.setItem("keep-"+r.id,"1");}catch(_){}st.other=false;render();return;}
+  if(el=q("[data-fold]")){st.fold[el.dataset.fold]=!st.fold[el.dataset.fold];render();return;}
+  if(el=q("[data-hk]")){const k=el.dataset.hk;st.hk[k]={on:hkOn(k)?0:1,upd:Date.now()};pushHk();save();render();sync();return;}
   if(el=q("[data-grp]")){st.exp=st.exp||{};st.exp[el.dataset.grp]=!st.exp[el.dataset.grp];render();return;}
   if(el=q("[data-hm]")){const key=el.dataset.hm;const t0=day(iso(ltNow()));const k=Math.round((t0-day(key))/864e5);if(k<=13)st.sel=13-k;st.days[key]=true;if(!st.allDays&&k>=7)st.allDays=true;render();const n=document.getElementById("d-"+key);if(n)n.scrollIntoView({behavior:"smooth",block:"center"});return;}
   if(el=q("[data-day]")){st.sel=+el.dataset.day;const key=iso(addD(ltNow(),-(13-st.sel)));st.days[key]=true;if(!st.allDays&&Math.round((day(iso(ltNow()))-day(key))/864e5)>=7)st.allDays=true;render();const n=document.getElementById("d-"+key);if(n)n.scrollIntoView({behavior:"smooth",block:"center"});return;}
