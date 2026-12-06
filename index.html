@@ -41,7 +41,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
   padding:calc(env(safe-area-inset-top,0px) + 40px) 24px 24px}
 .main.zp{padding-left:0;padding-right:0}
 nav{flex:none;border-top:1px solid var(--line);background:var(--card);padding:10px 24px calc(env(safe-area-inset-bottom,0px) + 12px)}
-.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:var(--track)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:14px;background:var(--track)}
 .seg a{text-align:center;padding:9px 0;border-radius:10px;font-size:15px;font-weight:600;color:var(--muted);text-decoration:none}
 .seg a[aria-current="page"]{font-weight:700;color:var(--ink);background:var(--card);box-shadow:var(--shadow)}
 
@@ -251,6 +251,26 @@ h1.head{font-size:30px;margin-top:14px}
 .mini{background:var(--card);color:var(--ink);box-shadow:var(--shadow)} .mini button{background:var(--soft)}
 .sheet .p{border-radius:24px 24px 0 0}
 @media (min-width:1000px){.colL,.colR{padding:4px 28px 40px;margin:-4px -28px 0}.colL{max-width:476px;flex-basis:416px}.cols{gap:0}.colR{margin-left:28px}}
+
+/* Entdecken: Zusatzmaterial zur aktuellen Unit */
+.dx-row{flex:none;display:flex;gap:8px;overflow-x:auto;margin:16px -24px 0;padding:0 24px 2px;scrollbar-width:none}
+.dx-row::-webkit-scrollbar{display:none}
+.dx-c{flex:none;padding:8px 14px;border-radius:999px;background:var(--track);font-size:14px;font-weight:600;color:var(--muted);white-space:nowrap}
+.dx-c[aria-pressed="true"]{background:var(--btn);color:var(--btn-ink);font-weight:700}
+.dx-tabs{flex:none;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border-radius:14px;background:var(--track);margin-top:20px}
+.dx-tabs button{text-align:center;padding:9px 0;border-radius:10px;font-size:15px;font-weight:600;color:var(--muted)}
+.dx-tabs button[aria-pressed="true"]{font-weight:700;color:var(--ink);background:var(--card);box-shadow:var(--shadow)}
+.dx-lbl{flex:none;margin:14px 0 0;font-size:13px;color:var(--muted)}
+.dx-list{flex:none;margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:2px 16px}
+.dx-it{border-top:1px solid var(--line)}
+.dx-it:first-child{border-top:0}
+.dx-b{display:block;width:100%;padding:14px 0}
+.dx-t{display:block;font-size:16px;line-height:1.35;font-weight:700}
+.dx-m{display:block;margin-top:3px;font-size:14px;color:var(--muted)}
+.dx-d{margin:0 0 14px;font-size:15px;line-height:1.5}
+.dx-d a{display:inline-block;margin-top:10px;padding:10px 16px;border-radius:12px;background:var(--btn);color:var(--btn-ink);font-weight:700;font-size:15px;text-decoration:none}
+.dx-back{flex:none;margin-top:10px;font-size:14px;font-weight:700;text-decoration:underline;text-underline-offset:3px;align-self:flex-start}
+.dx-empty{flex:none;margin-top:24px;font-size:16px;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -258,7 +278,7 @@ h1.head{font-size:30px;margin-top:14px}
   <div class="main" id="main"></div>
   <div id="mini"></div>
   <nav aria-label="Hauptnavigation"><div class="seg">
-    <a href="#" id="n1">Als Nächstes</a><a href="#zeitplan" id="n2">Zeitplan</a>
+    <a href="#" id="n1">Als Nächstes</a><a href="#zeitplan" id="n2">Zeitplan</a><a href="#entdecken" id="n3">Entdecken</a>
   </div></nav>
   <div id="ov"></div>
   <div class="ptr" id="ptr" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></div>
@@ -272,7 +292,7 @@ const API="https://script.google.com/macros/s/AKfycby527965MYC7xpuzDuMsJ867wvj5l
 const KURS={Psy:"Psychologie",Stat:"Statistik",FoM:"Forschungsmethoden",KuV:"Kulturelle Vielfalt",WisA:"Wiss. Arbeiten",Orga:"Organisation"};
 const FIRST="2026-10-12", WEEKS=20;
 /* Neue Version erkennen: version.json wird bei jeder Veröffentlichung hochgezählt, dann lädt die App sich selbst neu */
-const APP_V="35";
+const APP_V="36";
 async function checkVersion(){try{const j=await fetch("version.json?x="+Date.now(),{cache:"no-store"}).then(r=>r.json());if(j&&j.v&&String(j.v)!==APP_V){const m="neu-geladen-"+j.v;if(!sessionStorage.getItem(m)){sessionStorage.setItem(m,"1");location.reload();return true;}}}catch(_){}return false;}
 const PAUSE={"2026-12-21":"Betreuungspause. Laut Zeitplan keine neuen Aufgaben.","2027-02-08":"Selbständige Wiederholung.","2027-02-15":"Selbständige Wiederholung. Klausuranmeldung bis 15.02."};
 const $=s=>document.querySelector(s);
@@ -639,17 +659,75 @@ function vSheet(){
     return `<button class="wr" data-go="${w.k}" data-close><span class="a"><b class="${w.k===st.wi?"on":""}">${w.label}${w.now?" · jetzt":""}</b><small>${w.range}</small></span><span class="${w.past&&w.open?"late":""}">${s}</span></button>`;}).join("")}</div></div></div>`;
 }
 
+
+/* ---------- Entdecken ---------- */
+let MAT=null,matErr=false,matLoading=false;
+const dx={u:null,t:null,stil:"",len:"",mag:"",open:null};
+function loadMat(){if(MAT||matLoading)return;matLoading=true;fetch("material.json").then(r=>r.json()).then(j=>{MAT=j;render();}).catch(()=>{matErr=true;render();});}
+function dxCur(){ // gerade laufende Psychologie-Unit aus dem Zeitplan
+  const o=st.zp.filter(z=>z.kurs==="Psy"&&!zpDone(z)&&!isTermin(z)&&isMin(z)&&!behind(z)&&released(z)&&/Unit\s*\d+/.test(String(z.gruppe||"")));
+  const m=o.length&&/Unit\s*(\d+)/.exec(o[0].gruppe);return m?"P"+m[1]:"P4";}
+const DX_KIND={video:"Videos",buch:"Bücher",heft:"Hefte"};
+const DX_STIL={erzählt:"Erzählt",erklärt:"Erklärt",vorlesung:"Vorlesung"};
+const DX_MAG=[["SP","Spektrum Psychologie"],["PHc","Psychologie Heute compact"],["PH","Psychologie Heute"],["GG","Gehirn&Geist"],["SdW","Spektrum der Wissenschaft"],["mehr","mehr Wissenschaft"]];
+const dxMag=t=>/^SP /.test(t)?"SP":/^PHc /.test(t)?"PHc":/^PH /.test(t)?"PH":/^GG /.test(t)?"GG":/^SdW /.test(t)?"SdW":/^mehr /.test(t)?"mehr":"";
+const dxLen=d=>!d?"":d<=12?"kurz":d<=30?"mittel":"lang";
+const DX_LEN={kurz:"bis 12 Min.",mittel:"13 bis 30 Min.",lang:"länger"};
+function dxLabel(k){return k==="M"?"Methoden":k==="K"?"Kult. Vielfalt":k==="S"?"Sonstiges":"Unit "+k.slice(1);}
+function dxChips(attr,opts,cur,all){return `<div class="dx-row">${(all?[["",all]]:[]).concat(opts).map(([v,l])=>`<button class="dx-c" ${attr}="${esc(v)}" aria-pressed="${cur===v}">${esc(l)}</button>`).join("")}</div>`;}
+function vDx(){
+  loadMat();
+  const head=(t,s)=>`<p class="date">Entdecken</p><h1 class="head">${esc(t)}</h1>${s?`<p class="sum">${esc(s)}</p>`:""}`;
+  if(!MAT)return head(matErr?"Nicht geladen":"Lädt",matErr?"Das Zusatzmaterial konnte nicht geladen werden. Bitte später noch einmal versuchen.":"");
+  const cur=dxCur();const u=dx.u||cur;
+  const all=MAT.items.filter(i=>i.u===u);
+  const kinds=["video","buch","heft"].filter(k=>all.some(i=>i.k===k));
+  const t=kinds.includes(dx.t)?dx.t:kinds[0];
+  const nm=u[0]==="P"?MAT.units[u]:"";
+  const keys=Object.keys(MAT.units).concat(["M","K","S"]);
+  let h=head(u[0]==="P"?"Unit "+u.slice(1)+" "+nm:u==="M"?"Forschungsmethoden und Statistik":u==="K"?"Kulturelle Vielfalt":"Ohne klaren Unit-Bezug",
+    u===cur?"Gerade dran. Alles freiwillig, nichts davon ist Prüfungsstoff.":"Alles freiwillig, nichts davon ist Prüfungsstoff.");
+  if(u!==cur)h+=`<button class="dx-back" data-dxu="${cur}">Zurück zu Unit ${cur.slice(1)}, gerade dran</button>`;
+  h+=dxChips("data-dxu",keys.map(k=>[k,dxLabel(k)]),u);
+  if(!kinds.length)return h+`<p class="dx-empty">Zu dieser Unit gibt es noch kein Zusatzmaterial.</p>`;
+  h+=`<div class="dx-tabs">${kinds.map(k=>`<button data-dxt="${k}" aria-pressed="${k===t}">${DX_KIND[k]} ${all.filter(i=>i.k===k).length}</button>`).join("")}</div>`;
+  let list=all.filter(i=>i.k===t);
+  if(t==="video"&&list.length>=3){
+    const sts=Object.keys(DX_STIL).filter(s=>list.some(i=>i.s===s)).map(s=>[s,DX_STIL[s]]);
+    const lns=Object.keys(DX_LEN).filter(l=>list.some(i=>dxLen(i.d)===l)).map(l=>[l,DX_LEN[l]]);
+    if(sts.length>1)h+=dxChips("data-dxs",sts,dx.stil,"Alle Arten");
+    if(lns.length>1)h+=dxChips("data-dxl",lns,dx.len,"Jede Länge");
+    if(dx.stil)list=list.filter(i=>i.s===dx.stil);
+    if(dx.len)list=list.filter(i=>dxLen(i.d)===dx.len);
+  }
+  if(t==="heft"&&list.length>12){
+    const mg=DX_MAG.filter(([k])=>list.some(i=>dxMag(i.ti)===k));
+    if(mg.length>1)h+=dxChips("data-dxm",mg,dx.mag,"Alle Hefte");
+    if(dx.mag)list=list.filter(i=>dxMag(i.ti)===dx.mag);
+  }
+  if(!list.length)return h+`<p class="dx-empty">Dazu gibt es nichts mit diesem Filter.</p>`;
+  const idx=i=>all.indexOf(i);
+  h+=`<div class="dx-list">${list.map(i=>{
+    const id=String(idx(i));const op=dx.open===id;
+    if(i.k==="heft"){
+      const m=/^(.*?) S\.(\d+) ?(.*)$/.exec(i.ti);
+      return `<div class="dx-it"><div class="dx-b"><span class="dx-t">${esc(m?m[3]||i.ti:i.ti)}</span>${m?`<span class="dx-m">${esc(m[1])}, Seite ${m[2]}</span>`:""}</div></div>`;}
+    const meta=i.k==="video"?[i.a,i.d?i.d+" Min.":"",i.l==="en"?"englisch":"deutsch",DX_STIL[i.s]].filter(Boolean).join(" · "):i.a;
+    return `<div class="dx-it"><button class="dx-b" data-dxo="${id}" aria-expanded="${op}"><span class="dx-t">${esc(i.ti)}</span><span class="dx-m">${esc(meta)}</span></button>${op?`<p class="dx-d">${esc(i.n||"")}${i.url?`<br><a href="${esc(i.url)}" target="_blank" rel="noopener">${i.k==="video"?"Video öffnen":"Bei Audible suchen"}</a>`:""}</p>`:""}</div>`;}).join("")}</div>`;
+  return h;
+}
+
 /* ---------- Rahmen ---------- */
-const view=()=>location.hash==="#zeitplan"?"zeit":location.hash==="#verlauf"?"verlauf":"next";
+const view=()=>location.hash==="#entdecken"?"dx":location.hash==="#zeitplan"?"zeit":location.hash==="#verlauf"?"verlauf":"next";
 const WIDE=window.matchMedia("(min-width:1000px)");
 const wide=()=>WIDE.matches;
 function render(){
   const v=view();const m=$("#main");const top=m.scrollTop;const w=wide();
   m.className="main"+(w?" wide":v==="zeit"?" zp":"");
-  m.innerHTML=w?`<div class="cols"><div class="colL">${v==="verlauf"?vVerlauf():vNext()}</div><div class="colR">${vZeit()}</div></div>`
-    :v==="zeit"?vZeit():v==="verlauf"?vVerlauf():vNext();
-  $("#n1").toggleAttribute("aria-current",v!=="zeit");$("#n2").toggleAttribute("aria-current",v==="zeit");
-  if(v==="zeit")$("#n2").setAttribute("aria-current","page");else $("#n1").setAttribute("aria-current","page");
+  m.innerHTML=w?`<div class="cols"><div class="colL">${v==="verlauf"?vVerlauf():v==="dx"?vDx():vNext()}</div><div class="colR">${vZeit()}</div></div>`
+    :v==="zeit"?vZeit():v==="verlauf"?vVerlauf():v==="dx"?vDx():vNext();
+  ["#n1","#n2","#n3"].forEach(i=>$(i).removeAttribute("aria-current"));
+  $(v==="zeit"?"#n2":v==="dx"?"#n3":"#n1").setAttribute("aria-current","page");
   $("#ov").innerHTML=(v==="zeit"||w?vSheet():"")+(v!=="zeit"||w?vOd():"")+vAsk();$("#mini").innerHTML=w&&v!=="verlauf"?"":vMini();
   m.scrollTop=top;
 }
@@ -670,6 +748,12 @@ function markDone(id){if(String(id).startsWith("zp:")){setZp(String(id).slice(3)
 document.addEventListener("click",e=>{
   const q=s=>e.target.closest(s);
   let el;
+  if(el=q("[data-dxu]")){dx.u=el.dataset.dxu;dx.t=null;dx.stil=dx.len=dx.mag="";dx.open=null;render();return;}
+  if(el=q("[data-dxt]")){dx.t=el.dataset.dxt;dx.open=null;render();return;}
+  if(el=q("[data-dxs]")){dx.stil=el.dataset.dxs;render();return;}
+  if(el=q("[data-dxl]")){dx.len=el.dataset.dxl;render();return;}
+  if(el=q("[data-dxm]")){dx.mag=el.dataset.dxm;render();return;}
+  if(el=q("[data-dxo]")){dx.open=dx.open===el.dataset.dxo?null:el.dataset.dxo;render();return;}
   if(el=q("[data-pick]")){st.pick=el.dataset.pick;st.pickDay=TODAY();st.open=false;render();try{window.scrollTo({top:0,behavior:"smooth"});const c=$(".colL");if(c)c.scrollTop=0;}catch(_){}return;}
   if(el=q("[data-start]")){const x=itemById(el.dataset.start);if(x){st.pick=String(x.id);st.pickDay=TODAY();startFor(x);save();render();sync();}return;}
   if(q("[data-pause]")){if(stopRunning()){save();render();toast("Pausiert");sync();}return;}
