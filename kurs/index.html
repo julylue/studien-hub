@@ -2813,6 +2813,8 @@ function classOf(x) {
     case 'formula': return ['formula'];
     case 'lm': return ['lm'];
     case 'slm': return ['summary.lm'];
+    case 'aov': return ['aov', 'lm'];
+    case 'saov': return ['summary.aov', 'listof'];
     case 'htest': return ['htest'];
     case 'gg': return ['gg', 'ggplot'];
     case 'ecdf': return ['ecdf', 'stepfun', 'function'];
@@ -3392,6 +3394,7 @@ function summaryVec(x, digits12) {
 def('summary', ['object', 'maxsum', 'digits', '...'], (a, ctx) => {
   const x = needArg(a, 'object', 'summary');
   if (x.t === 'lm') return summaryLm(x);
+  if (x.t === 'aov') return { t: 'saov', lm: x };
   if (x.t === 'df') return summaryDf(x, optNum(a, 'maxsum', 7));
   if (x.t === 'mat' && x.cls === 'table') { return { t: 'tabsum', x }; }
   if (x.t === 'mat') { const d = toDataFrame(x); if (!x.cn) { d.order = d.order.map((_, j) => 'V' + (j + 1)); const cols = {}; Object.keys(d.cols).forEach((k, j) => { cols['V' + (j + 1)] = d.cols[k]; }); d.cols = cols; } return summaryDf(d, 7); }
@@ -3952,7 +3955,7 @@ function fitLm(f, data, callNode, args, ctx) {
   if (da) callArgs.push({ name: 'data', e: da.node });
   args.filter(q => q.name && q.name !== 'formula' && q.name !== 'data').forEach(q => callArgs.push({ name: q.name, e: q.node }));
   const call = { k: 'call', fn: { k: 'id', name: 'lm' }, args: callArgs };
-  return { t: 'lm', coef: qr.coef, cnames, fitted, resid, y, X: cols, n, p, intercept, XtXi: qr.XtXi, nDel, call, rn: rowsOk.map(i => rn[i]), terms: xlist.map(x => x.name), formula: f, rowsOk };
+  return { t: 'lm', coef: qr.coef, cnames, fitted, resid, y, X: cols, n, p, intercept, XtXi: qr.XtXi, nDel, call, rn: rowsOk.map(i => rn[i]), terms: xlist.map(x => x.name), formula: f, rowsOk, qty: qr.qty };
 }
 PRINTERS.lm = x => {
   const out = ['', 'Call:', ...deparseLines(x.call, 60), ''];
@@ -4043,6 +4046,68 @@ PRINTERS.slm = s => {
   out.push('');
   return out;
 };
+// ---------- Einfaktorielle Varianzanalyse ----------
+def('aov', ['formula', 'data', 'projections', 'qr', 'contrasts', '...'], (a, ctx) => {
+  const f = needArg(a, 'formula', 'aov');
+  if (f.t !== 'formula') throw new RError('Hinweis: aov() braucht eine Formel, z. B. aov(punkte ~ gruppe, data = lernen).');
+  const t = termsOf(f.rhs);
+  if (t.terms.length !== 1 || !t.intercept || (t.terms[0].k === 'id' && t.terms[0].name === '.') || (t.terms[0].k === 'bin' && (t.terms[0].op === '*' || t.terms[0].op === ':'))) throw new RError('Hinweis: Der Übungs-Editor rechnet nur die einfaktorielle Varianzanalyse: eine abhängige Variable ~ ein Faktor.');
+  const m = fitLm(f, a.data, a['.call'], a['.args'], ctx);
+  m.t = 'aov';
+  m.call = { k: 'call', fn: { k: 'id', name: 'aov' }, args: m.call.args };
+  return m;
+});
+function aovParts(m) {
+  // Quadratsummen aus der QR-Zerlegung, wie in R
+  const ssb = m.qty.slice(1, m.p).reduce((p, e) => p + e * e, 0);
+  const ssw = m.resid.reduce((p, e) => p + e * e, 0);
+  const dfb = m.p - 1, dfw = m.n - m.p;
+  const msb = ssb / dfb, msw = dfw > 0 ? ssw / dfw : null;
+  const F = dfw > 0 ? msb / msw : null;
+  return { name: m.terms[0], ssb, ssw, dfb, dfw, msb, msw, F, p: F === null ? null : pfUpper(F, dfb, dfw) };
+}
+function aovMissing(m) { return m.nDel ? [m.nDel + ' observation' + (m.nDel > 1 ? 's' : '') + ' deleted due to missingness'] : []; }
+function rightTable(rn, cols) {
+  const rnw = Math.max(...rn.map(strW));
+  const ws = cols.map(c => Math.max(strW(c.h), ...c.v.map(strW)));
+  const out = [' '.repeat(rnw) + cols.map((c, j) => ' ' + padL(c.h, ws[j])).join('')];
+  rn.forEach((r, i) => out.push(padR(r, rnw) + cols.map((c, j) => ' ' + padL(c.v[i], ws[j])).join('')));
+  return out;
+}
+PRINTERS.aov = m => {
+  const q = aovParts(m);
+  const call = deparseLines(m.call, 60);
+  const out = ['Call:', '   ' + call[0], ...call.slice(1), '', 'Terms:'];
+  const common = arr => { const w = Math.max(...arr.map(strW)); return arr.map(e => padL(e, w)); };
+  const ss = common(formatNums(zapsmall([q.ssb, q.ssw], 7), 7));
+  const df = common(formatNums([q.dfb, q.dfw], 7));
+  out.push(...rightTable(['Sum of Squares', 'Deg. of Freedom'], [{ h: q.name, v: [ss[0], df[0]] }, { h: 'Residuals', v: [ss[1], df[1]] }]));
+  out.push('');
+  out.push('Residual standard error: ' + fmtNumSingle(Math.sqrt(q.msw), 7));
+  out.push('Estimated effects may be unbalanced', ...aovMissing(m));
+  return out;
+};
+PRINTERS.saov = s => {
+  const m = s.lm, q = aovParts(m);
+  const w = Math.max(11, strW(q.name));
+  const fmtCol = arr => formatNums(zapsmall(arr, 4), 4);
+  const df = formatNums([q.dfb, q.dfw], 4);
+  let f = formatNums([rround(q.F, 3)], 4)[0];
+  if (Number(f) === 0 && q.F !== 0) f = formatNums([q.F], 3)[0];
+  const ps = formatPval([q.p], 3)[0];
+  const cols = [{ h: 'Df', v: df }, { h: 'Sum Sq', v: fmtCol([q.ssb, q.ssw]) }, { h: 'Mean Sq', v: fmtCol([q.msb, q.msw]) }, { h: 'F value', v: [f, ''] }, { h: 'Pr(>F)', v: [ps, ''] }];
+  const star = q.p < 0.001 ? '***' : q.p < 0.01 ? '**' : q.p < 0.05 ? '*' : q.p < 0.1 ? '.' : '';
+  if (star) cols.push({ h: '', v: [star, ' '.repeat(star.length)] });
+  const out = rightTable([padR(q.name, w), padR('Residuals', w)], cols);
+  if (star) out.push('---', 'Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1');
+  out.push(...aovMissing(m));
+  return out;
+};
+def('mean_cl_normal', ['x', 'mult', '...'], a => {
+  const v = asNum(needArg(a, 'x', 'mean_cl_normal')).filter(e => e !== null && isFinite(e)); const n = v.length; const m = meanOf(v);
+  const h = n > 1 ? qt(0.975, n - 1) * Math.sqrt(varOf(v) / n) : NaN;
+  return makeDf({ y: [m], ymin: [n > 1 ? m - h : null], ymax: [n > 1 ? m + h : null] }, { y: 'num', ymin: 'num', ymax: 'num' });
+});
 def('lm.beta', ['object'], a => {
   const m = a.object; if (m.t !== 'lm') throw new RError('Fehler in lm.beta(): object muss ein Modell aus lm() sein');
   const sy = Math.sqrt(varOf(m.y));
@@ -4480,7 +4545,7 @@ function ggNorm(s) { return s === null || s === undefined ? null : String(s).rep
 function ggLook(g, sp) {
   const vals = v => v && v.t === 'vec' ? (v.type === 'chr' ? asChr(v).map(ggNorm) : asNum(v)) : null;
   const look = { x: ggNorm(sp.xlab), y: ggNorm(sp.ylab), title: ggNorm(sp.title || null), flip: !!g.flip, legend: sp.legend ? ggNorm(sp.legend.title) : null, legendLabels: sp.legend ? sp.legend.items.map(it => ggNorm(it.label)) : null };
-  look.layers = g.layers.map(ly => { const o = { kind: ly.kind }; ['fill', 'colour', 'color', 'shape', 'size', 'position', 'width', 'se', 'method', 'fun', 'geom'].forEach(k => { const v = ly.args[k]; if (!v) return; const kk = k === 'color' ? 'colour' : k; if (v.t === 'vec') o[kk] = (kk === 'fun' && v.type === 'chr') ? scalarChr(v) : vals(v); else if (v.t === 'fn' || v.t === 'builtin' || v.t === 'closure') o[kk] = v.name || 'fn'; else if (v.t === 'ggpart') o[kk] = v.name; }); return o; });
+  look.layers = g.layers.map(ly => { const o = { kind: ly.kind }; ['fill', 'colour', 'color', 'shape', 'size', 'position', 'width', 'se', 'method', 'fun', 'fun.data', 'geom'].forEach(k => { const v = ly.args[k]; if (!v) return; const kk = k === 'color' ? 'colour' : k; if (v.t === 'vec') o[kk] = (kk === 'fun' && v.type === 'chr') ? scalarChr(v) : vals(v); else if (v.t === 'fn' || v.t === 'builtin' || v.t === 'closure') o[kk] = v.name || 'fn'; else if (v.t === 'ggpart') o[kk] = v.name; }); return o; });
   look.scales = {}; Object.keys(g.scales).sort().forEach(k => { const a = g.scales[k]; const o = {}; Object.keys(a).sort().forEach(n => { o[n] = vals(a[n]); }); look.scales[k] = o; });
   look.themes = (g.themes || []).map(t => t);
   return look;
@@ -4525,7 +4590,35 @@ function ggRender(g, ctx) {
     const catIdx = (v, i) => { const s = asChr(v)[i]; return s === null ? catLevels.indexOf('NA') + 1 : catLevels.indexOf(s) + 1; };
     const kind = ly.kind;
     if (kind === 'geom_bar' && m.y && m.x) throw new RError('Fehler beim Berechnen der Grafik (Ebene ' + (g.layers.indexOf(ly) + 1) + '):\n! `stat_count()` must only have an x or y aesthetic.\nHinweis: geom_bar() zählt Häufigkeiten und braucht deshalb nur eine x-Variable. Für Mittelwerte je Gruppe: stat_summary(fun = mean, geom = "bar").');
-    if (kind === 'geom_bar' || (kind === 'stat_summary') || kind === 'geom_col') {
+    if (kind === 'stat_summary' && ly.args['fun.data']) {
+      let fd = ly.args['fun.data'];
+      if (fd.t === 'vec' && fd.type === 'chr') fd = ctx.env && ctx.env[scalarChr(fd)] ? ctx.env[scalarChr(fd)] : { t: 'fn', name: scalarChr(fd) };
+      const gm = ly.args.geom ? scalarChr(ly.args.geom) : 'pointrange';
+      if (gm !== 'errorbar' && gm !== 'bar' && gm !== 'col') throw new RError('Hinweis: stat_summary(fun.data = …) zeichnet der Übungs-Editor nur mit geom = "errorbar", "col" oder "bar".');
+      const yn = asNum(yv); const n = yn.length;
+      const nRem = yn.filter(e => e === null || !isFinite(e)).length;
+      if (nRem && !naRmL) ctx.warnStat('Removed ' + nRem + ' row' + (nRem > 1 ? 's' : '') + ' containing non-finite values (`stat_summary()`).');
+      const res = catLevels.map((lv, k) => {
+        const vals = seqLen(n).filter(i => catIdx(xv, i) === k + 1 && yn[i] !== null && isFinite(yn[i])).map(i => yn[i]);
+        const r = callFn(fd, [{ val: num(vals) }], ctx);
+        const get = nm => { const c = r.t === 'df' ? r.cols[nm] : r.t === 'list' && r.names ? r.v[r.names.indexOf(nm)] : null; return c ? asNum(c)[0] : null; };
+        const o = { y: get('y'), ymin: get('ymin'), ymax: get('ymax') };
+        if (o.y === null && o.ymin === null && vals.length > 1) throw new RError('Fehler in stat_summary(): Die Funktion bei fun.data muss einen data.frame mit den Spalten y, ymin und ymax zurückgeben.');
+        return o;
+      });
+      if (!labels.y && m.y) labels.y = deparse(m.y);
+      if (gm === 'errorbar') {
+        const w = ly.args.width ? scalarNum(ly.args.width) : 0.9;
+        const col = fixedCol || TXT;
+        res.forEach((s, k) => { if (s.ymin === null || s.ymax === null || !isFinite(s.ymin) || !isFinite(s.ymax)) return; const xi = k + 1; layersOut.push({ type: 'seg', x0: xi, x1: xi, y0: s.ymin, y1: s.ymax, col }); [s.ymin, s.ymax].forEach(h => layersOut.push({ type: 'seg', x0: xi - w / 2, x1: xi + w / 2, y0: h, y1: h, col })); ys.push(s.ymin, s.ymax); });
+        dataOut.layers.push({ geom: 'summary_errorbar', x: catLevels, ymin: res.map(s => s.ymin), ymax: res.map(s => s.ymax) });
+      } else {
+        const col = fixedFill || PAL[0];
+        res.forEach((s, k) => { if (s.y === null || !isFinite(s.y)) return; layersOut.push({ type: 'rect', x0: k + 1 - 0.45, x1: k + 1 + 0.45, y0: 0, y1: s.y, col }); ys.push(s.y); });
+        yZero = true;
+        dataOut.layers.push({ geom: 'summary_bar', x: catLevels, groups: null, y: res.map(s => s.y), position: 'stack' });
+      }
+    } else if (kind === 'geom_bar' || (kind === 'stat_summary') || kind === 'geom_col') {
       const n = xv.v.length; const dodge = ly.args.position && ly.args.position.t === 'vec' && scalarChr(ly.args.position) === 'dodge';
       const glev = gf ? gf.levels.slice().concat(gv.v.some(e => e === null) ? ['NA'] : []) : [null];
       const cols = gf ? groupColors(glev, fillScale || colScale) : [fixedFill || PAL[0]];
@@ -4882,7 +4975,7 @@ vecFn1('qnorm', ['p', 'mean', 'sd', 'lower.tail'], (p, [m, s, lt]) => qnorm(lt =
 vecFn1('qt', ['p', 'df', 'lower.tail'], (p, [df, lt]) => lt === false ? -qt(p, df) : qt(p, df));
 vecFn1('dt', ['x', 'df'], (x, [df]) => Math.exp(lgammaFn((df + 1) / 2) - lgammaFn(df / 2)) / Math.sqrt(df * Math.PI) * Math.pow(1 + x * x / df, -(df + 1) / 2));
 // Funktionen, die es in R gibt, die der Übungs-Editor aber (noch) nicht kennt
-const UNSUPPORTED = ['chisq.test', 'wilcox.test', 'aov', 'anova', 'TukeyHSD', 'shapiro.test', 'leveneTest', 'var.test', 'fisher.test', 'prop.test', 'binom.test', 'kruskal.test', 'glm', 'power.t.test', 'pwr.t.test', 'cohen.d', 'cohensD', 'etaSquared', 'alpha', 'fa', 'principal', 'corr.test', 'pairs.panels', 'recode', 'rec', 'revalue', 'mutate', 'filter', 'select', 'group_by', 'summarise', 'summarize', 'arrange', 'qqnorm', 'qqline', 'density', 'rnorm', 'runif', 'sample', 'rbinom', 'rpois', 'set.seed', 'Sys.time', 'Sys.Date', 'readline', 'interaction.plot', 'xtable', 'ftable', 'ave', 'cut', 'findInterval', 'outer', 'crossprod', 'solve', 'det', 'array', 'environment', 'eval', 'parse', 'deparse', 'substitute', 'body', 'formals', 'args', 'nchar2', 'regmatches', 'sprintf2', 'switch', 'repeat2', 'vapply2', 'emmeans', 'lmer', 'read_excel', 'read_sav', 'read.spss', 'ggarrange', 'grid.arrange', 'geom_tile', 'geom_ribbon', 'geom_label', 'annotate', 'png', 'pdf', 'jpeg', 'dev.new', 'layout', 'mtext', 'axis', 'box', 'grid', 'arrows', 'segments', 'rect', 'polygon', 'symbols', 'matplot', 'pairs', 'coplot', 'dotchart', 'sunflowerplot', 'smoothScatter', 'image', 'contour', 'persp', 'heatmap'];
+const UNSUPPORTED = ['chisq.test', 'wilcox.test', 'anova', 'TukeyHSD', 'shapiro.test', 'leveneTest', 'var.test', 'fisher.test', 'prop.test', 'binom.test', 'kruskal.test', 'glm', 'power.t.test', 'pwr.t.test', 'cohen.d', 'cohensD', 'etaSquared', 'alpha', 'fa', 'principal', 'corr.test', 'pairs.panels', 'recode', 'rec', 'revalue', 'mutate', 'filter', 'select', 'group_by', 'summarise', 'summarize', 'arrange', 'qqnorm', 'qqline', 'density', 'rnorm', 'runif', 'sample', 'rbinom', 'rpois', 'set.seed', 'Sys.time', 'Sys.Date', 'readline', 'interaction.plot', 'xtable', 'ftable', 'ave', 'cut', 'findInterval', 'outer', 'crossprod', 'solve', 'det', 'array', 'environment', 'eval', 'parse', 'deparse', 'substitute', 'body', 'formals', 'args', 'nchar2', 'regmatches', 'sprintf2', 'switch', 'repeat2', 'vapply2', 'emmeans', 'lmer', 'read_excel', 'read_sav', 'read.spss', 'ggarrange', 'grid.arrange', 'geom_tile', 'geom_ribbon', 'geom_label', 'annotate', 'png', 'pdf', 'jpeg', 'dev.new', 'layout', 'mtext', 'axis', 'box', 'grid', 'arrows', 'segments', 'rect', 'polygon', 'symbols', 'matplot', 'pairs', 'coplot', 'dotchart', 'sunflowerplot', 'smoothScatter', 'image', 'contour', 'persp', 'heatmap'];
 for (const nm of ['set.seed']) delete STUBS[nm];
 function unsupportedMsg(f) { return 'Hinweis: Die Funktion ' + f + '() gibt es in R. Der Übungs-Editor kennt sie aber noch nicht – sie kommt in einer späteren Lektion dazu. In RStudio würde sie funktionieren.'; }
 const evalCallBase = evalCall;
@@ -4902,6 +4995,7 @@ lookup = function (env, name) {
 const DATA_TYPES = {
   ambulanz: {},
   entspannung: { format: { factor: ["Präsenz", "Online"] } },
+  lernen: { bedingung: { factor: ["Lesen", "Zusammenfassen", "Selbsttest"] } },
   pruefung: {},
   studie: { stress: 'int' }
 };
@@ -4994,6 +5088,8 @@ function same(a, b, tol) {
   if (a.t === 'plot') return a.kind === b.kind && deepSame(a.data, b.data, tol);
   if (a.t === 'lm') return same(num(a.coef), num(b.coef), tol) && a.n === b.n;
   if (a.t === 'slm') return same(a.lm, b.lm, tol);
+  if (a.t === 'aov') return same(num(a.coef), num(b.coef), tol) && a.n === b.n;
+  if (a.t === 'saov') return same(a.lm, b.lm, tol);
   if (a.t === 'htest') return a.method === b.method && Math.abs(a.estimate.v - b.estimate.v) <= tol && Math.abs(a.p - b.p) <= tol * Math.max(1, b.p);
   if (a.t === 'mat') {
     if (a.nrow !== b.nrow || a.ncol !== b.ncol) return false;
