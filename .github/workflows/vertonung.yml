@@ -34,11 +34,20 @@ jobs:
         env:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
           FULL: ${{ github.event.inputs.full }}
+      - name: Tonspuren sichern (Notnagel)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tonspuren
+          path: kurs/vo
+          retention-days: 7
       - name: Tonspuren speichern
+        if: always()
         run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
           git checkout -- kurs/index.html
           git add -A kurs/vo
           if git diff --cached --quiet; then echo "Keine Änderungen"; exit 0; fi
-          git -c user.name="github-actions[bot]" -c user.email="41898299+github-actions[bot]@users.noreply.github.com" commit -q -m "Lernkurs: Tonspuren"
-          git pull --rebase -q origin main
-          git push
+          git commit -q -m "Lernkurs: Tonspuren"
+          for i in 1 2 3; do git pull --rebase -q origin main && git push && break; sleep 5; done
