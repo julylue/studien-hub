@@ -1,6 +1,6 @@
 name: Lernkurs vertonen
 # Seit 16.11.2026 nur manuell. Am 07.12.2026 (Julys Wunsch) wieder mit ElevenLabs: Der Lauf baut die Auftraege selbst
-# (build-voice.js, Secrets KURS_PW und ELEVENLABS_API_KEY), vertont die neuesten Lektionen zuerst und stoppt an der Reserve
+# (build-voice.js, Secrets KURS_PW und ELEVENLABS_API_KEY), vertont ab Lektion 5 vorwaerts und stoppt an der Reserve
 # fuer die Karten-App. Nur kurs/vo wird gespeichert, kurs/index.html bleibt unveraendert.
 on:
   workflow_dispatch:
@@ -10,7 +10,7 @@ on:
         default: "1"
       order:
         description: "Lektions-IDs in der Reihenfolge der Vertonung"
-        default: "m2-l11-anova m2-sprint-q7 m2-sprint-q6 m2-l10-ttests m2-sprint-q5 m2-l09-signifikanz m2-sprint-q4 m2-l08-inferenz"
+        default: "m2-l05-korrelation m2-l06-regression m2-l07-grafiken m2-sprint-q3 m2-l08-inferenz m2-l09-signifikanz m2-sprint-q4 m2-l10-ttests m2-sprint-q5 m2-l11-anova m2-sprint-q6 m2-sprint-q7"
 permissions:
   contents: write
 concurrency:
