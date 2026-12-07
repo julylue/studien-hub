@@ -1,9 +1,16 @@
 name: Lernkurs vertonen
-# Seit 16.11.2026 gestoppt (Julys Entscheidung): ElevenLabs-Credits bleiben für die Karten-App. Die vorhandenen
-# Max-Aufnahmen bleiben im Kurs wählbar. Neue Lektionen werden kostenlos mit Thorsten vertont (kurs-tools/build-thorsten.py).
-# Nur noch manuell startbar.
+# Seit 16.11.2026 nur manuell. Am 07.12.2026 (Julys Wunsch) wieder mit ElevenLabs: Der Lauf baut die Auftraege selbst
+# (build-voice.js, Secrets KURS_PW und ELEVENLABS_API_KEY), vertont die neuesten Lektionen zuerst und stoppt an der Reserve
+# fuer die Karten-App. Nur kurs/vo wird gespeichert, kurs/index.html bleibt unveraendert.
 on:
   workflow_dispatch:
+    inputs:
+      full:
+        description: "1 = kein Tagesdeckel (alles bis zur Reserve fuer die Karten-App)"
+        default: "1"
+      order:
+        description: "Lektions-IDs in der Reihenfolge der Vertonung"
+        default: "m2-l11-anova m2-sprint-q7 m2-sprint-q6 m2-l10-ttests m2-sprint-q5 m2-l09-signifikanz m2-sprint-q4 m2-l08-inferenz"
 permissions:
   contents: write
 concurrency:
@@ -18,11 +25,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
+      - name: Auftraege bauen
+        run: node kurs-tools/build-voice.js ${{ github.event.inputs.order }}
+        env:
+          KURS_PW: ${{ secrets.KURS_PW }}
+          ELEVEN_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
       - run: node kurs-tools/vo-run.mjs
         env:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          FULL: ${{ github.event.inputs.full }}
       - name: Tonspuren speichern
         run: |
+          git checkout -- kurs/index.html
           git add -A kurs/vo
           if git diff --cached --quiet; then echo "Keine Änderungen"; exit 0; fi
           git -c user.name="github-actions[bot]" -c user.email="41898299+github-actions[bot]@users.noreply.github.com" commit -q -m "Lernkurs: Tonspuren"

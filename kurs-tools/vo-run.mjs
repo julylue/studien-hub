@@ -59,6 +59,8 @@ let left = await credits();
 const daysLeft = Math.max(0, (sub.next_character_count_reset_unix * 1000 - Date.now()) / 86400000);
 const RESERVE = Math.round(FLOOR + CARD_MONTH * Math.min(30, daysLeft) / 30);
 let budget = Math.max(0, Math.min((sub.character_limit - CARD_MONTH) / 30, left - RESERVE));
+// FULL=1 (Julys Wunsch 07.12.2026): kein Tagesdeckel, es wird alles bis zur Reserve für die Karten-App verbraucht.
+if (process.env.FULL === '1') budget = Math.max(0, left - RESERVE);
 console.log('Credits frei:', left, '· Tage bis Neustart:', daysLeft.toFixed(1), '· Reserve Karten-App:', RESERVE, '· Budget heute:', Math.round(budget), '· Aufträge:', job.items.length, '· schon vorhanden:', [...have].filter(h => want.has(h)).length);
 let made = 0, chars = 0, stop = '';
 for (const it of job.items) {
