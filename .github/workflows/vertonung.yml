@@ -8,6 +8,9 @@ on:
       full:
         description: "1 = kein Tagesdeckel (alles bis zur Reserve fuer die Karten-App)"
         default: "1"
+      recover_only:
+        description: "1 = nur aus dem ElevenLabs-Verlauf retten, nichts neu erzeugen (keine Credits)"
+        default: "0"
       order:
         description: "Lektions-IDs in der Reihenfolge der Vertonung"
         default: "m2-l05-korrelation m2-l06-regression m2-l07-grafiken m2-sprint-q3 m2-l08-inferenz m2-l09-signifikanz m2-sprint-q4 m2-l10-ttests m2-sprint-q5 m2-l11-anova m2-sprint-q6 m2-sprint-q7"
@@ -34,6 +37,7 @@ jobs:
         env:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
           FULL: ${{ github.event.inputs.full }}
+          RECOVER_ONLY: ${{ github.event.inputs.recover_only }}
       - name: Tonspuren sichern (Notnagel)
         if: always()
         uses: actions/upload-artifact@v4

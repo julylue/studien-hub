@@ -55,6 +55,34 @@ function seal(buf) {
   return Buffer.concat([iv, c.update(buf), c.final(), c.getAuthTag()]);
 }
 
+// Vor dem Bezahlen: schon erzeugte Aufnahmen aus dem ElevenLabs-Verlauf holen (kostet keine Credits).
+// Rettet Aufnahmen, wenn ein früherer Lauf sie erzeugt, aber nicht speichern konnte.
+async function recoverFromHistory() {
+  const missing = new Map(job.items.filter(i => !have.has(i.h)).map(i => [i.t, i.h]));
+  let got = 0, seen = 0, after = '';
+  for (let page = 0; page < 40 && missing.size; page++) {
+    const r = await fetch('https://api.elevenlabs.io/v1/history?page_size=1000&voice_id=' + job.voiceId + (after ? '&start_after_history_item_id=' + after : ''), { headers: { 'xi-api-key': KEY } });
+    if (!r.ok) { console.log('Verlauf nicht lesbar:', r.status, (await r.text()).slice(0, 150)); return got; }
+    const j = await r.json(); const hist = j.history || []; seen += hist.length;
+    for (const it of hist) {
+      const h = missing.get(it.text); if (!h) continue;
+      const a = await fetch('https://api.elevenlabs.io/v1/history/' + it.history_item_id + '/audio', { headers: { 'xi-api-key': KEY } });
+      if (!a.ok) continue;
+      fs.writeFileSync(path.join(DIR, h + '.bin'), seal(Buffer.from(await a.arrayBuffer())));
+      have.add(h); missing.delete(it.text); got++;
+    }
+    if (!j.has_more || !hist.length) break; after = hist[hist.length - 1].history_item_id;
+  }
+  console.log('Aus dem Verlauf geholt:', got, 'von', got + missing.size, 'fehlenden (Verlaufseinträge gelesen:', seen + ')');
+  return got;
+}
+await recoverFromHistory();
+if (process.env.RECOVER_ONLY === '1') {
+  const files = [...have].filter(h => want.has(h)).sort();
+  fs.writeFileSync(path.join(DIR, 'manifest.json'), JSON.stringify({ files }) + '\n');
+  console.log('Nur Rettung: ', files.length, 'von', job.items.length, 'vorhanden');
+  process.exit(0);
+}
 let left = await credits();
 const daysLeft = Math.max(0, (sub.next_character_count_reset_unix * 1000 - Date.now()) / 86400000);
 const RESERVE = Math.round(FLOOR + CARD_MONTH * Math.min(30, daysLeft) / 30);
