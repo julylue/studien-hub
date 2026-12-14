@@ -55,3 +55,8 @@ jobs:
           if git diff --cached --quiet; then echo "Keine Änderungen"; exit 0; fi
           git commit -q -m "Lernkurs: Tonspuren"
           for i in 1 2 3; do git pull --rebase -q origin main && git push && break; sleep 5; done
+  zeitmarken:
+    needs: vertonen
+    if: always()
+    uses: ./.github/workflows/zeitmarken.yml
+    secrets: inherit
