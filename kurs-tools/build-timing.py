@@ -14,6 +14,7 @@ from num2words import num2words
 
 PW, MODEL = sys.argv[1], sys.argv[2].rstrip('/') + '/'
 DIRS = sys.argv[3:] or ['vt', 'vo']
+NUR = os.environ.get('NUR', '')  # Lektions-ID: nur deren fehlende Zeiten erzeugen (zum Vorziehen)
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 dump = json.loads(subprocess.check_output(['node', os.path.join(ROOT, 'kurs-tools', 'speech-dump.js'), PW]))
 aes = AESGCM(base64.b64decode(dump['key']))
@@ -74,10 +75,12 @@ for D in DIRS:
     OUT = os.path.join(ROOT, 'kurs', D)
     have = set(json.load(open(os.path.join(OUT, 'manifest.json'))).get('files', []))
     want, todo = set(), []
+    nur = {it['t'] for it in dump['items'] if it['lesson'] == NUR}
     for it in dump['items']:
         h = hashlib.sha256((PRE[D] + it['t']).encode('utf-8')).hexdigest()[:20]
         if h not in have or h in want: continue
         want.add(h)
+        if NUR and it['t'] not in nur: continue
         if not os.path.exists(os.path.join(OUT, h + '.tm.json')): todo.append((h, it['t']))
     print(D, 'Aufnahmen', len(want), 'neu', len(todo), flush=True); t0 = time.time()
     for k, (h, txt) in enumerate(todo, 1):

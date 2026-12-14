@@ -6,6 +6,10 @@ on:
     branches: [main]
     paths: ["kurs/vo/**", "kurs/vt/**"]
   workflow_dispatch:
+    inputs:
+      zuerst:
+        description: "Lektions-ID, deren Max-Zeiten zuerst erzeugt und gespeichert werden"
+        default: ""
   workflow_call:
 permissions:
   contents: write
@@ -31,6 +35,22 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
           pip install "sherpa-onnx==1.12.40" numpy cryptography num2words
           curl -sSL https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-stt_de_fastconformer_hybrid_large_pc-int8.tar.bz2 | tar xj -C "$RUNNER_TEMP"
+      - name: Vorgezogene Lektion (Max)
+        if: github.event.inputs.zuerst != ''
+        run: python3 kurs-tools/build-timing.py "$KURS_PW" "$RUNNER_TEMP"/sherpa-onnx-nemo-stt_de_fastconformer_hybrid_large_pc-int8 vo
+        env:
+          KURS_PW: ${{ secrets.KURS_PW }}
+          NUR: ${{ github.event.inputs.zuerst }}
+      - name: Vorgezogene Lektion speichern
+        if: github.event.inputs.zuerst != ''
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git add -A -- 'kurs/vt/*.tm.json' 'kurs/vo/*.tm.json'
+          if git diff --cached --quiet; then echo "Keine Aenderungen"; exit 0; fi
+          git commit -q -m "Lernkurs: Wortzeiten"
+          for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && exit 0; sleep 10; done
+          exit 1
       - name: Wortzeiten erzeugen
         run: python3 kurs-tools/build-timing.py "$KURS_PW" "$RUNNER_TEMP"/sherpa-onnx-nemo-stt_de_fastconformer_hybrid_large_pc-int8 vt vo
         env:
